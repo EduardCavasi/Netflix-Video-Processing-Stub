@@ -1,8 +1,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 from ..filter import Filter
-from PIL import Image
-from ..utils.ffmpeg_utils import generate_sprite_image, transcode
+from ..utils.ffmpeg_utils import transcode
 import os
 @dataclass
 class TranscoderInput:
