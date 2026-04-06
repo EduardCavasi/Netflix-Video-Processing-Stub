@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import re
-import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-
 import webrtcvad
 
 from ..filter import Filter
+from ..utils.ffmpeg_utils import extract_audio, probe_duration, detect_intro_and_credits
 
 class SceneClassName(Enum):
     DIALOG = "dialog"
@@ -49,7 +47,7 @@ class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
                 error_messages=error_messages,
             )
 
-        duration = self._probe_duration(path)
+        duration = probe_duration(path)
         if duration is None:
             error_messages.append("Could not read duration via ffprobe.")
             return SceneIndexerOutput(
@@ -60,7 +58,7 @@ class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
                 error_messages=error_messages,
             )
 
-        intro_end, credits_start = self._detect_intro_and_credits(path, duration=duration)
+        intro_end, credits_start = detect_intro_and_credits(path, duration=duration)
         if intro_end is None or credits_start is None:
             intro_end = max(8.0, min(30.0, duration * 0.08))
             credits_start = max(intro_end + 1.0, duration * 0.92)
@@ -81,65 +79,6 @@ class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
             error_messages=error_messages,
         )
 
-
-    @staticmethod
-    def _probe_duration(path: Path) -> float | None:
-        cmd = [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(path),
-        ]
-        try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=45)
-        except (subprocess.TimeoutExpired, FileNotFoundError):
-            return None
-        if proc.returncode != 0:
-            return None
-        try:
-            return float((proc.stdout or "").strip())
-        except ValueError:
-            return None
-
-    @staticmethod
-    def _detect_intro_and_credits(
-        path: Path,
-        duration: float,
-        threshold: float = 0.2,
-    ) -> tuple[float | None, float | None]:
-        """
-        Detect candidate intro end and credits start from ffmpeg scene cuts.
-        """
-        cmd = [
-            "ffmpeg",
-            "-hide_banner",
-            "-i",
-            str(path),
-            "-filter:v",
-            f"select='gt(scene,{threshold})',showinfo",
-            "-f",
-            "null",
-            "-",
-        ]
-        try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=300)
-        except (subprocess.TimeoutExpired, FileNotFoundError):
-            return None, None
-
-        matches = re.findall(r"pts_time:([0-9]+(?:\.[0-9]+)?)", proc.stderr or "")
-        cut_times = sorted({float(match) for match in matches})
-
-        intro_candidates = [t for t in cut_times if 10.0 <= t <= min(180.0, duration * 0.25)]
-        credits_candidates = [t for t in cut_times if duration * 0.70 <= t <= max(duration * 0.70, duration - 5.0)]
-
-        intro_end = intro_candidates[0] if intro_candidates else None
-        credits_start = credits_candidates[-1] if credits_candidates else None
-        return intro_end, credits_start
-
     @staticmethod
     def _index_scenes(
         path: Path,
@@ -152,28 +91,10 @@ class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
         - higher speech ratio => DIALOG
         - lower speech ratio => ACTION
         """
-        cmd = [
-            "ffmpeg",
-            "-hide_banner",
-            "-i",
-            str(path),
-            "-vn",
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-f",
-            "s16le",
-            "pipe:1",
-        ]
-        try:
-            process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=300)
-        except (subprocess.TimeoutExpired, FileNotFoundError):
-            return []
-        if process.returncode != 0:
+        audio_data = extract_audio(path)
+        if audio_data is None:
             return []
 
-        audio_data = process.stdout
         sample_rate = 16000
         frame_ms = 30
         bytes_per_sample = 2
