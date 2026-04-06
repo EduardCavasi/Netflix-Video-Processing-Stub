@@ -1,6 +1,8 @@
 import subprocess
 import re
 from pathlib import Path
+from PIL import Image
+import io
 
 def probe_duration(path: Path) -> float | None:
     cmd = [
@@ -83,3 +85,62 @@ def extract_audio(path: Path) -> bytes:
         return bytes(process.stdout)
     except ValueError:
         return None
+
+def generate_sprite_image(path: Path) -> Image:
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i", str(path),
+        "-vf", "fps=1,scale=320:-1,tile=5x5",
+        "-f", "image2pipe",
+        "-",
+    ]
+    try:
+        process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=300)
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+    if process.returncode != 0:
+        return None
+    try:
+        return Image.open(io.BytesIO(process.stdout))
+    except ValueError:
+        return None
+
+def transcode(path: Path, format: str, quality: str, transcoded_file: Path) -> Path:
+    resolutions = {
+        "4k": (3840, 2160),
+        "1080p": (1920, 1080),
+        "720p": (720, 480)
+    }
+
+    formats = {
+        "mp4": {"vcodec": "h264_nvenc", "audio": "aac", "bitrate": {"4k": "25M", "1080p": "12M", "720p": "4M"}},
+        "mkv": {"vcodec": "hevc_nvenc", "audio": "aac", "bitrate": {"4k": "15M", "1080p": "82M", "720p": "2M"}},
+        "webm": {"vcodec": "libvpx-vp9", "audio": "libopus", "bitrate": {"4k": "15M", "1080p": "8M", "720p": "2M"}}
+    }
+    
+    resolution = resolutions[quality]
+    vcodec = formats[format]["vcodec"]
+    audio = formats[format]["audio"]
+    bitrate = formats[format]["bitrate"][quality]
+    scale = f"scale={resolution[0]}:{resolution[1]}"
+
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i", str(path),
+        "-vf", scale,
+        "-c:v", vcodec,
+        "-preset", "slow",
+        "-c:a", audio,
+        "-crf", "23",
+        str(transcoded_file),
+    ]
+    try:
+        process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+    if process.returncode != 0:
+        print(process.stderr)
+        return None
+    return transcoded_file
