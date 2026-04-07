@@ -106,7 +106,7 @@ def generate_sprite_image(path: Path) -> Image:
     except ValueError:
         return None
 
-def transcode(path: Path, format: str, quality: str, transcoded_file: Path) -> Path:
+def transcode(path: Path, format: str, quality: str, tier: str, transcoded_file: Path) -> Path:
     resolutions = {
         "4k": (3840, 2160),
         "1080p": (1920, 1080),
@@ -118,7 +118,19 @@ def transcode(path: Path, format: str, quality: str, transcoded_file: Path) -> P
         "mkv": {"vcodec": "hevc_nvenc", "audio": "aac", "bitrate": {"4k": "15M", "1080p": "82M", "720p": "2M"}},
         "webm": {"vcodec": "libvpx-vp9", "audio": "libopus", "bitrate": {"4k": "15M", "1080p": "8M", "720p": "2M"}}
     }
-    
+
+    crf_by_tier = {
+        "low":   {"mp4": "24", "mkv": "26", "webm": "32"},
+        "medium":{"mp4": "22", "mkv": "24", "webm": "30"},
+        "high":  {"mp4": "20", "mkv": "22", "webm": "28"},
+    }
+    crf = crf_by_tier.get(tier, crf_by_tier["medium"])[format]
+    preset_by_tier = {
+        "low": "fast",
+        "medium": "fast",
+        "high": "slow",
+    }
+    preset = preset_by_tier.get(tier, preset_by_tier["medium"])
     resolution = resolutions[quality]
     vcodec = formats[format]["vcodec"]
     audio = formats[format]["audio"]
@@ -131,9 +143,9 @@ def transcode(path: Path, format: str, quality: str, transcoded_file: Path) -> P
         "-i", str(path),
         "-vf", scale,
         "-c:v", vcodec,
-        "-preset", "slow",
+        "-preset", preset,
         "-c:a", audio,
-        "-crf", "23",
+        "-crf", crf,
         str(transcoded_file),
     ]
     try:
@@ -144,3 +156,65 @@ def transcode(path: Path, format: str, quality: str, transcoded_file: Path) -> P
         print(process.stderr)
         return None
     return transcoded_file
+
+def get_complexity(path: Path) -> dict[str, float]:
+    cmd = [
+        "ffprobe",
+        "-show_format",
+        "-show_streams",
+        str(path)
+    ]
+
+    try:
+        process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=300)
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+    if process.returncode != 0:
+        return None
+    
+
+    width = height = fps = None
+    format_bitrate = None
+    duration = None
+
+    ffprobe_text = process.stdout.decode("utf-8")
+    for line in ffprobe_text.splitlines():
+        line = line.strip()
+        if line.startswith("width="):
+            width = int(line.split("=", 1)[1])
+        elif line.startswith("height="):
+            height = int(line.split("=", 1)[1])
+        elif line.startswith("avg_frame_rate="):
+            val = line.split("=", 1)[1]
+            if "/" in val and val != "0/0":
+                num, den = val.split("/", 1)
+                try:
+                    fps = float(num) / float(den)
+                except (ValueError, ZeroDivisionError):
+                    fps = None
+        elif line.startswith("bit_rate=") and format_bitrate is None:
+            v = line.split("=", 1)[1]
+            if v != "N/A" and v:
+                try:
+                    format_bitrate = float(v)
+                except ValueError:
+                    pass
+        elif line.startswith("duration=") and duration is None:
+            v = line.split("=", 1)[1]
+            if v:
+                try:
+                    duration = float(v)
+                except ValueError:
+                    pass
+    # Fallbacks if some fields missing
+    if not (width and height and fps and format_bitrate):
+        return {"score": 0.5, "tier": "medium"}
+    pixels = width * height
+    bppf = format_bitrate / (pixels * fps)
+    if bppf < 0.33:
+        tier = "low"
+    elif bppf < 0.66:
+        tier = "medium"
+    else:
+        tier = "high"
+    return {"tier": tier}
