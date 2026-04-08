@@ -327,3 +327,23 @@ def wav_to_aac(input_path: Path, output_path: Path) -> bool:
         return False
     return True
 
+def add_logo(input_path: Path, logo_path: Path, output_path: Path) -> bool:
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i", str(input_path),
+        "-i", str(logo_path),
+        "-y",
+        "-vcodec", "h264_nvenc",
+        "-preset", "fast",
+        "-filter_complex", "[1:v]scale=240:-1[logo];[0:v][logo]overlay=W-w-40:40:enable='between(t,0,10)'",
+        "-c:a", "copy",
+        str(output_path),
+    ]
+    try:
+        process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=300)
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return False
+    if process.returncode != 0:
+        return False
+    return True
