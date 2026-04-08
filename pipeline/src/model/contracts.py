@@ -91,6 +91,7 @@ class AiDubberInput:
     text: str
     language: str
     output_path: Path
+    
 @dataclass
 class AiDubberOutput:
     is_valid: bool
