@@ -1,3 +1,4 @@
+import os
 import subprocess
 import re
 from pathlib import Path
@@ -215,6 +216,99 @@ def get_complexity(path: Path) -> dict[str, float]:
     else:
         tier = "high"
     return {"tier": tier}
+    
+def calculate_delta(video_path: Path) -> float:
+    """
+    Returns the first silence_end in seconds (leading silence length),
+    or None if not found / command fails.
+    """
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i", str(video_path),
+        "-af", f"silencedetect=noise={-35}dB:d={0.5}",
+        "-f", "null",
+        "-",
+    ]
+    try:
+        proc = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    log = proc.stderr or ""
+
+    m = re.search(r"silence_end:\s*([0-9]+(?:\.[0-9]+)?)", log)
+    if not m:
+        return None
+    return float(m.group(1))
+
+def reassemble_dub(segments: list[dict], out_path: Path, delta: float) -> Path | None:
+    if not segments:
+        return None
+
+    out_file = Path(out_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+
+    input_segments: list[dict] = [
+        s for s in segments if s.get("audio_path") and Path(s["audio_path"]).is_file()
+    ]
+    if not input_segments:
+        return None
+
+    cmd: list[str] = ["ffmpeg", "-hide_banner", "-y"]
+    for s in input_segments:
+        cmd += ["-i", str(s["audio_path"])]
+
+    delay_filters: list[str] = []
+    mix_inputs: list[str] = []
+    for idx, s in enumerate(input_segments):
+        start_ms = max(0, int((float(s.get("start", 0.0)) + delta) * 1000))
+        label = f"a{idx}"
+        # For mono/stereo streams, apply delay on first two channels.
+        delay_filters.append(f"[{idx}:a]adelay={start_ms}|{start_ms}[{label}]")
+        mix_inputs.append(f"[{label}]")
+
+    filter_complex = ";".join(
+        delay_filters + [f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:normalize=0[mix]"]
+    )
+    audio_codec = "pcm_s16le" if out_file.suffix.lower() == ".wav" else "aac"
+    cmd += [
+        "-filter_complex",
+        filter_complex,
+        "-map",
+        "[mix]",
+        "-c:a",
+        audio_codec,
+        str(out_file),
+    ]
+
+    try:
+        proc = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+            timeout=600,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+
+    if proc.returncode != 0:
+        return None
+
+    for s in input_segments:
+        try:
+            os.remove(s["audio_path"])
+        except OSError:
+            pass
+
+    return out_file
 
 def wav_to_aac(input_path: Path, output_path: Path) -> bool:
     cmd = [
@@ -232,3 +326,4 @@ def wav_to_aac(input_path: Path, output_path: Path) -> bool:
     if process.returncode != 0:
         return False
     return True
+

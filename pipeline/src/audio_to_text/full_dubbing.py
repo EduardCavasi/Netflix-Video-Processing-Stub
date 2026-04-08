@@ -7,6 +7,8 @@ from pathlib import Path
 from .speech_to_text import SpeechToText, SpeechToTextInput, SpeechToTextOutput
 from .translator import Translator, TranslatorInput, TranslatorOutput
 from .ai_dubber import AiDubber, AiDubberInput, AiDubberOutput
+from ..utils.ffmpeg_utils import calculate_delta
+
 @dataclass
 class FullDubbingInput:
     video_path: Path
@@ -18,6 +20,7 @@ class FullDubbingOutput:
     is_valid: bool
     full_dubbed_audio_path: Path | None
     source_transcript: str
+    segmented_source_transcript: list[dict[str, any]]
     translated_text: str
     error_messages: list[str]
 
@@ -32,7 +35,9 @@ class FullDubbing(Filter[FullDubbingInput, FullDubbingOutput]):
         source_transcript: str = ""
         translated_text: str = ""
         segment_audio_paths: list[dict[str, any]] = []
+        segmented_source_transcript: list[dict[str, any]] = []
         text_segments = self.speech_to_text.process(SpeechToTextInput(path=data.video_path, language=data.initial_language)).segments
+        segmented_source_transcript = text_segments
         for i, segment in enumerate(text_segments):
             source_transcript += segment["text"] + " "
             translated_segment = self.translator.process(TranslatorInput(text=segment["text"], target_language=data.target_language))
@@ -50,45 +55,20 @@ class FullDubbing(Filter[FullDubbingInput, FullDubbingOutput]):
                     ).audio_path,
                 }
             )
-        delta = self._calculate_delta(data.video_path)
+        delta = calculate_delta(data.video_path)
         print(f"Delta: {delta}")
         full_dubbed_audio_path = self._reassemble_dub(segment_audio_paths, data.output_path / "audio.wav", delta)
         if full_dubbed_audio_path is None:
             error_messages.append("Failed to reassemble audio")
         ok = len(error_messages) == 0
-        return FullDubbingOutput(is_valid=ok, full_dubbed_audio_path=full_dubbed_audio_path, source_transcript=source_transcript, translated_text=translated_text, error_messages=error_messages)
-
-    @staticmethod
-    def _calculate_delta(video_path: Path) -> float:
-        """
-        Returns the first silence_end in seconds (leading silence length),
-        or None if not found / command fails.
-        """
-        cmd = [
-            "ffmpeg",
-            "-hide_banner",
-            "-i", str(video_path),
-            "-af", f"silencedetect=noise={-35}dB:d={0.5}",
-            "-f", "null",
-            "-",
-        ]
-        try:
-            proc = subprocess.run(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                check=False,
-                timeout=120,
-            )
-        except (FileNotFoundError, subprocess.TimeoutExpired):
-            return None
-        log = proc.stderr or ""
-        # Matches: "silence_end: 2.37 | silence_duration: 2.37"
-        m = re.search(r"silence_end:\s*([0-9]+(?:\.[0-9]+)?)", log)
-        if not m:
-            return None
-        return float(m.group(1))
+        return FullDubbingOutput(
+            is_valid=ok, 
+            full_dubbed_audio_path=full_dubbed_audio_path, 
+            source_transcript=source_transcript, 
+            segmented_source_transcript=segmented_source_transcript, 
+            translated_text=translated_text, 
+            error_messages=error_messages
+        )
 
 
     @staticmethod
