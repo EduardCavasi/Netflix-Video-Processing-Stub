@@ -1,12 +1,14 @@
 from typing import Generic, TypeVar
-
+from abc import ABC, abstractmethod
 IN = TypeVar('IN')
 OUT = TypeVar('OUT')
 
-class Filter(Generic[IN, OUT]):
+
+class Filter(Generic[IN, OUT], ABC):
     def __init__(self):
         pass
 
+    @abstractmethod
     def process(self, data: IN) -> OUT:
         pass
 

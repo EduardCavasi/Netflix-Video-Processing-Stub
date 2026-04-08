@@ -1,35 +1,12 @@
 from __future__ import annotations
-
-from dataclasses import dataclass, field
-from enum import Enum
 from pathlib import Path
 import webrtcvad
 
 from ..filter import Filter
 from ..utils.ffmpeg_utils import extract_audio, probe_duration, detect_intro_and_credits
+from ..model.contracts import SceneIndexerInput, SceneIndexerOutput
+from ..model.domain import SceneClass, SceneClassName
 
-class SceneClassName(Enum):
-    DIALOG = "dialog"
-    ACTION = "action"
-    UNKNOWN = "unknown"
-    
-@dataclass
-class SceneClass:
-    start_timestamp: float
-    end_timestamp: float
-    class_name: SceneClassName
-    confidence: float
-
-@dataclass
-class SceneIndexerInput:
-    path: str
-@dataclass
-class SceneIndexerOutput:
-    is_valid: bool
-    intro_end: float
-    credits_start: float
-    scene_index: list[SceneClass] = field(default_factory=list)
-    error_messages: list[str] = field(default_factory=list)
 
 class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
 

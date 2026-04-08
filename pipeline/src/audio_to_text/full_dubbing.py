@@ -1,28 +1,11 @@
-from dataclasses import dataclass
-import os
-import re
-import subprocess
-from ..filter import Filter
 from pathlib import Path
-from .speech_to_text import SpeechToText, SpeechToTextInput, SpeechToTextOutput
-from .translator import Translator, TranslatorInput, TranslatorOutput
-from .ai_dubber import AiDubber, AiDubberInput, AiDubberOutput
-from ..utils.ffmpeg_utils import calculate_delta, reassemble_dub
 
-@dataclass
-class FullDubbingInput:
-    video_path: Path
-    initial_language: str
-    target_language: str
-    output_path: Path
-@dataclass
-class FullDubbingOutput:
-    is_valid: bool
-    full_dubbed_audio_path: Path | None
-    source_transcript: str
-    segmented_source_transcript: list[dict[str, any]]
-    translated_text: str
-    error_messages: list[str]
+from ..filter import Filter
+from .speech_to_text import SpeechToText, SpeechToTextInput
+from .translator import Translator, TranslatorInput
+from .ai_dubber import AiDubber, AiDubberInput
+from ..utils.ffmpeg_utils import calculate_delta, reassemble_dub
+from ..model.contracts import FullDubbingInput, FullDubbingOutput
 
 class FullDubbing(Filter[FullDubbingInput, FullDubbingOutput]):
     def __init__(self):

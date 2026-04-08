@@ -2,16 +2,8 @@ from dataclasses import dataclass
 from ..filter import Filter
 from pathlib import Path
 from gtts import gTTS
-@dataclass
-class AiDubberInput:
-    text: str
-    language: str
-    output_path: Path
-@dataclass
-class AiDubberOutput:
-    is_valid: bool
-    audio_path: Path
-    error_messages: list[str]
+
+from ..model.contracts import AiDubberInput, AiDubberOutput
 
 class AiDubber(Filter[AiDubberInput, AiDubberOutput]):
     def process(self, data: AiDubberInput) -> AiDubberOutput:

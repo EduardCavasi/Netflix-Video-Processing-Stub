@@ -1,17 +1,8 @@
-from dataclasses import dataclass
 from pathlib import Path
+
 from ..filter import Filter
 from ..utils.ffmpeg_utils import add_logo
-@dataclass
-class RegionalBrandingInput:
-    path: Path
-    output_path: Path
-    region: str
-@dataclass
-class RegionalBrandingOutput:
-    is_valid: bool
-    output_path: Path
-    error_messages: list[str]
+from ..model.contracts import RegionalBrandingInput, RegionalBrandingOutput
 
 class RegionalBranding(Filter[RegionalBrandingInput, RegionalBrandingOutput]):
     def process(self, data: RegionalBrandingInput) -> RegionalBrandingOutput:

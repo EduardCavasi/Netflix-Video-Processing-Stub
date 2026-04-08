@@ -1,30 +1,7 @@
-from dataclasses import dataclass
-from pathlib import Path
 from ..filter import Filter
-from enum import Enum
 
-class SceneClassName(Enum):
-    DIALOG = "dialog"
-    ACTION = "action"
-    UNKNOWN = "unknown"
-@dataclass
-class SceneClass:
-    start_timestamp: float
-    end_timestamp: float
-    class_name: SceneClassName
-    confidence: float
-
-@dataclass
-class SafetyScannerInput:
-    path: Path
-    scene_indexes: list[SceneClass]
-    transcript_segments: list[dict[str, any]]
-
-@dataclass
-class SafetyScannerOutput:
-    is_valid: bool
-    safety_violations: list[dict[str, any]]
-    error_messages: list[str]
+from ..model.contracts import SafetyScannerInput, SafetyScannerOutput
+from ..model.domain import SceneClassName
 
 class SafetyScanner(Filter[SafetyScannerInput, SafetyScannerOutput]):
     def process(self, data: SafetyScannerInput) -> SafetyScannerOutput:

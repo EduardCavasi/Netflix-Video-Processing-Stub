@@ -4,23 +4,8 @@ from pathlib import Path
 from enum import Enum
 import hashlib
 
-
-class VideoFormat(Enum):
-    MP4 = "mp4"
-    WEBM = "webm"
-    MKV = "mkv"
-    UNKNOWN = "unknown"
-
-@dataclass
-class IntegrityCheckInput:
-    path: str
-    expected_sha256: str | None = None
-
-@dataclass
-class IntegrityCheckOutput:
-    is_valid: bool
-    format: VideoFormat
-    error_messages: list[str] = field(default_factory=list)
+from ..model.domain import VideoFormat
+from ..model.contracts import IntegrityCheckInput, IntegrityCheckOutput
 
 def _detect_format(header: bytes) -> VideoFormat:
     if len(header) >= 8 and header[4:8] == b"ftyp":

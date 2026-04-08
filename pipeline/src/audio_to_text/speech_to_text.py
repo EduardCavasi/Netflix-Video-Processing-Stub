@@ -7,15 +7,7 @@ import torch
 import os
 
 from ..utils.ffmpeg_utils import extract_audio
-@dataclass
-class SpeechToTextInput:
-    path: Path
-    language: str
-@dataclass
-class SpeechToTextOutput:
-    is_valid: bool
-    segments: list[dict[str, any]]
-    error_messages: list[str]
+from ..model.contracts import SpeechToTextInput, SpeechToTextOutput
 
 class SpeechToText(Filter[SpeechToTextInput, SpeechToTextOutput]):
     def process(self, data: SpeechToTextInput) -> SpeechToTextOutput:

@@ -1,17 +1,11 @@
-from dataclasses import dataclass, field
 from pathlib import Path
 from ..filter import Filter
 from ..utils.ffmpeg_utils import get_complexity, transcode
 import os
-@dataclass
-class TranscoderInput:
-    path: Path
-    output_path: Path
-@dataclass
-class TranscoderOutput:
-    is_valid: bool
-    image_paths: dict[str, Path] = field(default_factory=dict)
-    error_messages: list[str] = field(default_factory=list)
+
+from ..model.contracts import TranscoderInput, TranscoderOutput
+
+
 class Transcoder(Filter[TranscoderInput, TranscoderOutput]):
     def process(self, data: TranscoderInput) -> TranscoderOutput:
         error_messages: list[str] = []

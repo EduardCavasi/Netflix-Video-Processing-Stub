@@ -1,15 +1,8 @@
 from dataclasses import dataclass
 from ..filter import Filter
 from deep_translator import GoogleTranslator
-@dataclass
-class TranslatorInput:
-    text: str
-    target_language: str
-@dataclass
-class TranslatorOutput:
-    is_valid: bool
-    translated_text: str
-    error_messages: list[str]
+
+from ..model.contracts import TranslatorInput, TranslatorOutput
 
 class Translator(Filter[TranslatorInput, TranslatorOutput]):
     def process(self, data: TranslatorInput) -> TranslatorOutput:

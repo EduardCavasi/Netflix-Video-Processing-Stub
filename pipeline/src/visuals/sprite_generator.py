@@ -1,18 +1,10 @@
 from dataclasses import dataclass, field
-from pathlib import Path
+
 from ..filter import Filter
-from PIL import Image
 from ..utils.ffmpeg_utils import generate_sprite_image
+from ..model.contracts import SpriteGeneratorInput, SpriteGeneratorOutput
 
 
-@dataclass
-class SpriteGeneratorInput:
-    path: Path
-@dataclass
-class SpriteGeneratorOutput:
-    is_valid: bool
-    image: Image
-    error_messages: list[str] = field(default_factory=list)
 class SpriteGenerator(Filter[SpriteGeneratorInput, SpriteGeneratorOutput]):
     def process(self, data: SpriteGeneratorInput) -> SpriteGeneratorOutput:
         error_messages: list[str] = []
