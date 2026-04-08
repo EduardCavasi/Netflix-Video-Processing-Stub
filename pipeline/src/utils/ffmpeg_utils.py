@@ -60,7 +60,7 @@ def detect_intro_and_credits(
     credits_start = credits_candidates[-1] if credits_candidates else None
     return intro_end, credits_start
 
-def extract_audio(path: Path) -> bytes:
+def extract_audio(path: Path) -> bytes | None:
     cmd = [
         "ffmpeg",
         "-hide_banner",
@@ -72,7 +72,7 @@ def extract_audio(path: Path) -> bytes:
         "-ar",
         "16000",
         "-f",
-        "s16le",
+        "wav",
         "pipe:1",
     ]
     try:
@@ -81,10 +81,7 @@ def extract_audio(path: Path) -> bytes:
         return None
     if process.returncode != 0:
         return None
-    try:
-        return bytes(process.stdout)
-    except ValueError:
-        return None
+    return bytes(process.stdout) if process.stdout else None
 
 def generate_sprite_image(path: Path) -> Image:
     cmd = [
