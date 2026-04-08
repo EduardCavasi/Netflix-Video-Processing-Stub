@@ -215,3 +215,20 @@ def get_complexity(path: Path) -> dict[str, float]:
     else:
         tier = "high"
     return {"tier": tier}
+
+def wav_to_aac(input_path: Path, output_path: Path) -> bool:
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i", str(input_path),
+        "-c:a", "aac",
+        "-b:a", "192k",
+        str(output_path),
+    ]
+    try:
+        process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=300)
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return False
+    if process.returncode != 0:
+        return False
+    return True
