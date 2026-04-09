@@ -13,7 +13,7 @@ class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
     def process(self, data: SceneIndexerInput) -> SceneIndexerOutput:
         error_messages: list[str] = []
         scene_index: list[SceneClass] = []
-        path = Path(data.path)
+        path = data.path
         if not path.is_file():
             error_messages.append(f"File {path} is not a file")
             return SceneIndexerOutput(

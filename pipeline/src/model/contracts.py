@@ -6,7 +6,7 @@ from .domain import VideoFormat, SceneClass, Segment, SafetyViolation
 
 @dataclass
 class IntegrityCheckInput:
-    path: str
+    path: Path
     expected_sha256: str | None = None
 
 @dataclass
@@ -17,7 +17,7 @@ class IntegrityCheckOutput:
 
 @dataclass
 class SceneIndexerInput:
-    path: str
+    path: Path
 
 @dataclass
 class SceneIndexerOutput:
@@ -137,4 +137,48 @@ class RegionalBrandingInput:
 class RegionalBrandingOutput:
     is_valid: bool
     branded_path: Path | None
+    error_messages: list[str]
+
+@dataclass
+class DRMWrapperInput:
+    asset_id: str
+    trascoded_video_paths: dict[str, Path]
+    audio_paths: list[Path]
+    output_path: Path
+    drm_schemes: list[str]
+    keys: dict[str, str]
+
+@dataclass
+class DRMWrapperOutput:
+    is_valid: bool
+    drm_wrapped_video_paths: dict[str, Path]
+    drm_wrapped_audio_paths: list[Path]
+    drm_metadata: dict[str, str]
+    error_messages: list[str]
+
+@dataclass
+class ManifestBuilderInput:
+    asset_id: str
+
+    drm_wrapped_transcoded_video_paths: dict[str, Path]
+    
+    sprite_path: Path
+    thumbnail_paths: list[Path]
+    
+    source_transcript_path: Path
+    translated_transcript_path: list[Path]
+
+    drm_wrapped_audio_paths: list[Path]
+
+    safety_violations: list[SafetyViolation]
+    scene_index: list[SceneClass]
+
+    drm_metadata: dict[str, str]
+    
+    output_path: Path
+
+@dataclass
+class ManifestBuilderOutput:
+    is_valid: bool
+    manifest_path: Path
     error_messages: list[str]

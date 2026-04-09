@@ -32,13 +32,13 @@ class IntegrityCheck(Filter[IntegrityCheckInput, IntegrityCheckOutput]):
 
     def process(self, data: IntegrityCheckInput) -> IntegrityCheckOutput:
         error_messages : list[str] = []
-        path = Path(data.path)
+        path = data.path
         if not path.is_file():
             error_messages.append(f"File {path} is not a file")
             return IntegrityCheckOutput(is_valid=False, format=VideoFormat.UNKNOWN, error_messages=error_messages)
 
         # Check format
-        with path.open("rb") as f:
+        with open(path, "rb") as f:
             header = f.read(4096)
             format = _detect_format(header)
             if format not in self.expected_format:
