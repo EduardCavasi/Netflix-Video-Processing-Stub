@@ -39,6 +39,18 @@ class SpriteGeneratorOutput:
     error_messages: list[str] = field(default_factory=list)
 
 @dataclass
+class ThumbnailGeneratorInput:
+    sprite_path: Path
+    output_path: Path
+    thumbnail_count: int = 3
+
+@dataclass
+class ThumbnailGeneratorOutput:
+    is_valid: bool
+    thumbnail_paths: list[Path] = field(default_factory=list)
+    error_messages: list[str] = field(default_factory=list)
+
+@dataclass
 class TranscoderInput:
     path: Path
     output_path: Path
