@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from PIL import Image
 
-from .domain import VideoFormat, SceneClass
+from .domain import VideoFormat, SceneClass, Segment, SafetyViolation
 
 @dataclass
 class IntegrityCheckInput:
@@ -30,11 +30,12 @@ class SceneIndexerOutput:
 @dataclass
 class SpriteGeneratorInput:
     path: Path
+    output_path: Path
 
 @dataclass
 class SpriteGeneratorOutput:
     is_valid: bool
-    image: Image
+    image_path: Path | None
     error_messages: list[str] = field(default_factory=list)
 
 @dataclass
@@ -45,29 +46,36 @@ class TranscoderInput:
 @dataclass
 class TranscoderOutput:
     is_valid: bool
-    image_paths: dict[str, Path] = field(default_factory=dict)
+    transcoded_video_paths: dict[str, Path] = field(default_factory=dict)
     error_messages: list[str] = field(default_factory=list)
 
 @dataclass
 class TranslatorInput:
     text: str
     target_language: str
+    save_to_file: bool = False
+    output_path: Path | None = None
 
 @dataclass
 class TranslatorOutput:
     is_valid: bool
     translated_text: str
+    translated_text_path: Path | None
     error_messages: list[str]
 
 @dataclass
 class SpeechToTextInput:
     path: Path
     language: str
+    save_to_file: bool = False
+    output_path: Path | None = None
 
 @dataclass
 class SpeechToTextOutput:
     is_valid: bool
-    segments: list[dict[str, any]]
+    segments: list[Segment]
+    whole_text: str
+    speech_to_text_path: Path | None
     error_messages: list[str]
 
 @dataclass
@@ -81,9 +89,6 @@ class FullDubbingInput:
 class FullDubbingOutput:
     is_valid: bool
     full_dubbed_audio_path: Path | None
-    source_transcript: str
-    segmented_source_transcript: list[dict[str, any]]
-    translated_text: str
     error_messages: list[str]
 
 @dataclass
@@ -95,19 +100,19 @@ class AiDubberInput:
 @dataclass
 class AiDubberOutput:
     is_valid: bool
-    audio_path: Path
+    output_path: Path
     error_messages: list[str]
 
 @dataclass
 class SafetyScannerInput:
     path: Path
     scene_indexes: list[SceneClass]
-    transcript_segments: list[dict[str, any]]
+    transcript_segments: list[Segment]
 
 @dataclass
 class SafetyScannerOutput:
     is_valid: bool
-    safety_violations: list[dict[str, any]]
+    safety_violations: list[SafetyViolation]
     error_messages: list[str]
 
 @dataclass
@@ -119,5 +124,5 @@ class RegionalBrandingInput:
 @dataclass
 class RegionalBrandingOutput:
     is_valid: bool
-    output_path: Path
+    branded_path: Path | None
     error_messages: list[str]

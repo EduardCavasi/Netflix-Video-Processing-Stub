@@ -14,4 +14,4 @@ class AiDubber(Filter[AiDubberInput, AiDubberOutput]):
         except Exception as e:
             error_messages.append(f"Failed to save audio: {e}")
         ok = len(error_messages) == 0
-        return AiDubberOutput(is_valid=ok, audio_path=data.output_path, error_messages=error_messages)
+        return AiDubberOutput(is_valid=ok, output_path=data.output_path, error_messages=error_messages)

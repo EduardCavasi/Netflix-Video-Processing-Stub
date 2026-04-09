@@ -6,7 +6,7 @@ from ..model.contracts import RegionalBrandingInput, RegionalBrandingOutput
 
 class RegionalBranding(Filter[RegionalBrandingInput, RegionalBrandingOutput]):
     def process(self, data: RegionalBrandingInput) -> RegionalBrandingOutput:
-        output_path = data.output_path / f"{data.path.stem}_{data.region}_logo{data.path.suffix}"
+        branded_path = data.output_path / f"{data.path.stem}_{data.region}_logo{data.path.suffix}"
         error_messages: list[str] = []
         module_dir = Path(__file__).resolve().parent
         logos_dir = module_dir / "logos"
@@ -16,13 +16,13 @@ class RegionalBranding(Filter[RegionalBrandingInput, RegionalBrandingOutput]):
         }
         if data.region not in brands:
             error_messages.append(f"Invalid region: {data.region}")
-            return RegionalBrandingOutput(is_valid=False, output_path=output_path, error_messages=error_messages)
+            return RegionalBrandingOutput(is_valid=False, branded_path=None, error_messages=error_messages)
         logo_path = brands[data.region]
         if not logo_path.exists():
             error_messages.append(f"Logo file does not exist: {logo_path}")
-            return RegionalBrandingOutput(is_valid=False, output_path=output_path, error_messages=error_messages)
-        add_logo_output = add_logo(data.path, logo_path, output_path)
+            return RegionalBrandingOutput(is_valid=False, branded_path=None, error_messages=error_messages)
+        add_logo_output = add_logo(data.path, logo_path, branded_path)
         if not add_logo_output:
             error_messages.append("Failed to add logo")
-            return RegionalBrandingOutput(is_valid=False, output_path=output_path, error_messages=error_messages)
-        return RegionalBrandingOutput(is_valid=True, output_path=output_path, error_messages=error_messages)
+            return RegionalBrandingOutput(is_valid=False, branded_path=None, error_messages=error_messages)
+        return RegionalBrandingOutput(is_valid=True, branded_path=branded_path, error_messages=error_messages)

@@ -7,8 +7,6 @@ class VideoFormat(Enum):
     MKV = "mkv"
     UNKNOWN = "unknown"
 
-
-
 class SceneClassName(Enum):
     DIALOG = "dialog"
     ACTION = "action"
@@ -20,3 +18,16 @@ class SceneClass:
     end_timestamp: float
     class_name: SceneClassName
     confidence: float
+
+@dataclass
+class Segment:
+    start: float
+    end: float
+    text: str
+
+@dataclass
+class SafetyViolation:
+    start: float
+    end: float
+    severity: str
+    description: str

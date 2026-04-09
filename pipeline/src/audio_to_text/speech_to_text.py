@@ -8,6 +8,7 @@ import os
 
 from ..utils.ffmpeg_utils import extract_audio
 from ..model.contracts import SpeechToTextInput, SpeechToTextOutput
+from ..model.domain import Segment
 
 class SpeechToText(Filter[SpeechToTextInput, SpeechToTextOutput]):
     def process(self, data: SpeechToTextInput) -> SpeechToTextOutput:
@@ -15,6 +16,8 @@ class SpeechToText(Filter[SpeechToTextInput, SpeechToTextOutput]):
             return SpeechToTextOutput(
                 is_valid=False,
                 segments=[],
+                whole_text="",
+                speech_to_text_path=None,
                 error_messages=[f"Input file does not exist: {data.path}"],
             )
 
@@ -25,7 +28,7 @@ class SpeechToText(Filter[SpeechToTextInput, SpeechToTextOutput]):
         audio_data = extract_audio(data.path)
         if audio_data is None:
             error_messages.append("Failed to extract audio data")
-            return SpeechToTextOutput(is_valid=False, segments=[], error_messages=error_messages)
+            return SpeechToTextOutput(is_valid=False, segments=[], whole_text="", speech_to_text_path=None, error_messages=error_messages)
         temp_name = ""
         try:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as temp_file:
@@ -38,7 +41,7 @@ class SpeechToText(Filter[SpeechToTextInput, SpeechToTextOutput]):
             )
         except Exception as exc:
             error_messages.append(f"Transcription failed: {exc}")
-            return SpeechToTextOutput(is_valid=False, segments=[], error_messages=error_messages)
+            return SpeechToTextOutput(is_valid=False, segments=[], whole_text="", speech_to_text_path=None, error_messages=error_messages)
         finally:
             if temp_name and os.path.exists(temp_name):
                 os.remove(temp_name)
@@ -47,12 +50,24 @@ class SpeechToText(Filter[SpeechToTextInput, SpeechToTextOutput]):
         for segment in result["segments"]:
             text = (segment.get("text") or "").strip()
 
-            result_segments.append(
-                {
-                    "text": text,
-                    "start": float(segment["start"]),
-                    "end": float(segment["end"]),
-                }
-            )
-        print(result_segments)
-        return SpeechToTextOutput(is_valid=ok, segments=result_segments, error_messages=error_messages)
+            result_segments.append(Segment(
+                start=float(segment["start"]),
+                end=float(segment["end"]),
+                text=text,
+            ))
+        
+
+        output_path = None
+        if data.save_to_file:
+            if data.output_path is None:
+                error_messages.append("Output path is required to save speech to text to file")
+                return SpeechToTextOutput(is_valid=False, segments=[], whole_text="", speech_to_text_path=None, error_messages=error_messages)
+            output_path = data.output_path / f"{data.path.stem}_transcript.txt"
+            with open(output_path, "w") as f:
+                f.write(result["text"])
+            if not output_path.exists():
+                output_path = None
+                error_messages.append("Failed to save speech to text to file")
+
+        ok = len(error_messages) == 0
+        return SpeechToTextOutput(is_valid=ok, segments=result_segments, whole_text=result["text"], speech_to_text_path=output_path, error_messages=error_messages)
