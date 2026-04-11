@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+import os
 
 from ..filter import Filter
 from ..utils.ffmpeg_utils import add_logo
@@ -15,8 +16,10 @@ class RegionalBranding(Filter[RegionalBrandingInput, RegionalBrandingOutput]):
         self.logger.addHandler(handler)
 
     def process(self, data: RegionalBrandingInput) -> RegionalBrandingOutput:
+        output_path = data.output_path / "branded" / data.path.parent.name
+        os.makedirs(output_path, exist_ok=True)
         self.logger.info(f"Processing video: {data.path}")
-        branded_path = data.output_path / f"{data.path.stem}_{data.region}_logo{data.path.suffix}"
+        branded_path = output_path / f"{data.path.stem}_{data.region}_logo{data.path.suffix}"
         error_messages: list[str] = []
         module_dir = Path(__file__).resolve().parent
         logos_dir = module_dir / "logos"

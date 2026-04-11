@@ -69,7 +69,7 @@ class DRMWrapper(Filter[DRMWrapperInput, DRMWrapperOutput]):
 
         ok = len(error_messages) == 0 and len(drm_wrapped_video_paths) > 0
         if ok == True:
-            self.logger.info(f"DRM wrapped successfully for video: {data.path}")
+            self.logger.info(f"DRM wrapped successfully for asset: {data.asset_id}")
         return DRMWrapperOutput(
             is_valid=ok,
             drm_wrapped_video_paths=drm_wrapped_video_paths,

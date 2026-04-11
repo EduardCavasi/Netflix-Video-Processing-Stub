@@ -2,6 +2,7 @@ import random
 from pathlib import Path
 from PIL import Image
 import logging
+import os
 
 from ..filter import Filter
 from ..model.contracts import ThumbnailGeneratorInput, ThumbnailGeneratorOutput
@@ -20,6 +21,8 @@ class ThumbnailGenerator(Filter[ThumbnailGeneratorInput, ThumbnailGeneratorOutpu
 
     def process(self, data: ThumbnailGeneratorInput) -> ThumbnailGeneratorOutput:
         self.logger.info(f"Processing file: {data.sprite_path}")
+        output_path = data.output_path / "images" / "thumbnails"
+        os.makedirs(output_path, exist_ok=True)
         error_messages: list[str] = []
 
         if not data.sprite_path.is_file():
@@ -46,7 +49,7 @@ class ThumbnailGenerator(Filter[ThumbnailGeneratorInput, ThumbnailGeneratorOutpu
             col = tile_index % SPRITE_COLS
             row = tile_index // SPRITE_COLS
             thumbnail = sprite.crop((col * tile_w, row * tile_h, (col + 1) * tile_w, (row + 1) * tile_h))
-            thumbnail_path = data.output_path / f"{stem}_thumbnail_{i}.png"
+            thumbnail_path = output_path / f"{stem}_thumbnail_{i}.png"
             try:
                 thumbnail.save(thumbnail_path)
                 thumbnail_paths.append(thumbnail_path)

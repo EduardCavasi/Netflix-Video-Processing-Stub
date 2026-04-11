@@ -1,6 +1,7 @@
 from pathlib import Path
 from deep_translator import GoogleTranslator
 import logging
+import os
 
 from ..model.contracts import TranslatorInput, TranslatorOutput
 from ..filter import Filter
@@ -33,7 +34,8 @@ class Translator(Filter[TranslatorInput, TranslatorOutput]):
                 self.logger.error(f"Output path is required to save translated text to file")
                 return TranslatorOutput(is_valid=False, translated_text="", translated_text_path=None, error_messages=error_messages)
 
-            output_path = data.output_path / f"translated_{data.target_language}.txt"
+            output_path = data.output_path / "text" / f"translated_{data.target_language}.txt"
+            os.makedirs(output_path.parent, exist_ok=True)
             with open(output_path, "w") as f:
                 f.write(translated_text)
             if not output_path.exists():

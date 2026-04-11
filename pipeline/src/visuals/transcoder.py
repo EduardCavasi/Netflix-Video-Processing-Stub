@@ -16,6 +16,8 @@ class Transcoder(Filter[TranscoderInput, TranscoderOutput]):
 
     def process(self, data: TranscoderInput) -> TranscoderOutput:
         self.logger.info(f"Processing file: {data.path}")
+        output_path = data.output_path / "video"
+        os.makedirs(output_path, exist_ok=True)
         error_messages: list[str] = []
         encoder = {
             "mp4": "h264",
@@ -26,7 +28,7 @@ class Transcoder(Filter[TranscoderInput, TranscoderOutput]):
         transcoded_video_paths = {}
         for format in ["mp4", "mkv", "webm"]:
             for quality in ["4k", "1080p", "720p"]:
-                transcoded_file = data.output_path / f"{encoder[format]}" / f"{quality}_{encoder[format]}.{format}"
+                transcoded_file = output_path / f"{encoder[format]}" / f"{quality}_{encoder[format]}.{format}"
                 os.makedirs(transcoded_file.parent, exist_ok=True)
                 transcoded_file = transcode(data.path, format, quality, tier, transcoded_file)
                 if transcoded_file is None:

@@ -69,5 +69,5 @@ class ManifestBuilder(Filter[ManifestBuilderInput, ManifestBuilderOutput]):
             self.logger.error(f"Manifest file was not created")
             return ManifestBuilderOutput(is_valid=False, manifest_path=manifest_path, error_messages=error_messages)
         else:
-            self.logger.info(f"Manifest created successfully for video: {data.path}")
+            self.logger.info(f"Manifest created successfully for asset: {data.asset_id}")
         return ManifestBuilderOutput(is_valid=True, manifest_path=manifest_path, error_messages=error_messages)

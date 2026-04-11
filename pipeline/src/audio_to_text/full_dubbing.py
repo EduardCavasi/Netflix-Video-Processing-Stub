@@ -1,5 +1,6 @@
 from pathlib import Path
 import logging
+import os
 
 from ..filter import Filter
 from .speech_to_text import SpeechToText, SpeechToTextInput
@@ -21,6 +22,8 @@ class FullDubbing(Filter[FullDubbingInput, FullDubbingOutput]):
         self.logger.addHandler(handler)
 
     def process(self, data: FullDubbingInput) -> FullDubbingOutput:
+        output_path = data.output_path / "audio"
+        os.makedirs(output_path, exist_ok=True)
         self.logger.info(f"Processing video: {data.video_path}")
         error_messages: list[str] = []
         full_dubbed_audio_path: Path | None = None
@@ -39,7 +42,7 @@ class FullDubbing(Filter[FullDubbingInput, FullDubbingOutput]):
                         AiDubberInput(
                             text=translated_segment.translated_text,
                             language=data.target_language,
-                            output_path=data.output_path / f"audio_{i}.mp3",
+                            output_path=output_path / f"audio_{i}.mp3",
                         )
                     ).output_path,
                 }
@@ -48,7 +51,7 @@ class FullDubbing(Filter[FullDubbingInput, FullDubbingOutput]):
 
         delta = calculate_delta(data.video_path)
         print(f"Delta: {delta}")
-        full_dubbed_audio_path = reassemble_dub(segment_audio_paths, data.output_path / "audio.wav", delta)
+        full_dubbed_audio_path = reassemble_dub(segment_audio_paths, output_path / "audio.wav", delta)
         self.logger.info(f"Using reassemble_dub to reassemble audio with {len(segment_audio_paths)} segments")
         if full_dubbed_audio_path is None:
             error_messages.append("Failed to reassemble audio")

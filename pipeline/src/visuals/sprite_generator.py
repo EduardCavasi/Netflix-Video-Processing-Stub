@@ -1,4 +1,5 @@
 import logging
+import os
 
 from ..filter import Filter
 from ..utils.ffmpeg_utils import generate_sprite_image
@@ -21,7 +22,9 @@ class SpriteGenerator(Filter[SpriteGeneratorInput, SpriteGeneratorOutput]):
         if image is None:
             error_messages.append("Failed to generate sprite image")
             self.logger.error(f"Failed to generate sprite image for file {data.path}")
-        image_path = data.output_path / f"{data.path.stem}_sprite.png"
+        output_path = data.output_path / "images"
+        os.makedirs(output_path, exist_ok=True)
+        image_path = output_path / f"{data.path.stem}_sprite.png"
         image.save(image_path)
         if not image_path.exists():
             image_path = None

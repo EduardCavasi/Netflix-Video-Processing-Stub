@@ -74,7 +74,8 @@ class SpeechToText(Filter[SpeechToTextInput, SpeechToTextOutput]):
                 error_messages.append("Output path is required to save speech to text to file")
                 self.logger.error(f"Output path is required to save speech to text to file")
                 return SpeechToTextOutput(is_valid=False, segments=[], whole_text="", speech_to_text_path=None, error_messages=error_messages)
-            output_path = data.output_path / f"{data.path.stem}_transcript.txt"
+            output_path = data.output_path / "text" / f"{data.path.stem}_transcript.txt"
+            os.makedirs(output_path.parent, exist_ok=True)
             with open(output_path, "w") as f:
                 f.write(result["text"])
             if not output_path.exists():
