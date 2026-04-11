@@ -1,6 +1,7 @@
 from __future__ import annotations
 from pathlib import Path
 import webrtcvad
+import logging
 
 from ..filter import Filter
 from ..utils.ffmpeg_utils import extract_audio, probe_duration, detect_intro_and_credits
@@ -10,12 +11,22 @@ from ..model.domain import SceneClass, SceneClassName
 
 class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
 
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+        self.logger.setLevel(logging.INFO)
+        formatter = logging.Formatter("%(filename)s - %(asctime)s - %(levelname)s - %(message)s")
+        handler = logging.FileHandler("app.log", mode="a")
+        handler.setFormatter(formatter)
+        self.logger.addHandler(handler)
+
     def process(self, data: SceneIndexerInput) -> SceneIndexerOutput:
+        self.logger.info(f"Processing file: {data.path}")
         error_messages: list[str] = []
         scene_index: list[SceneClass] = []
         path = data.path
         if not path.is_file():
             error_messages.append(f"File {path} is not a file")
+            self.logger.error(f"File {path} is not a file")
             return SceneIndexerOutput(
                 is_valid=False,
                 intro_end=0.0,
@@ -27,6 +38,7 @@ class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
         duration = probe_duration(path)
         if duration is None:
             error_messages.append("Could not read duration via ffprobe.")
+            self.logger.error(f"Could not read duration via ffprobe for file {path}")
             return SceneIndexerOutput(
                 is_valid=False,
                 intro_end=0.0,
@@ -37,16 +49,18 @@ class SceneIndexer(Filter[SceneIndexerInput, SceneIndexerOutput]):
 
         intro_end, credits_start = detect_intro_and_credits(path, duration=duration)
         if intro_end is None or credits_start is None:
+            self.logger.error(f"Could not detect intro and credits for file {path}")
             intro_end = max(8.0, min(30.0, duration * 0.08))
             credits_start = max(intro_end + 1.0, duration * 0.92)
 
+        self.logger.info(f"Intro end: {intro_end}, Credits start: {credits_start}")
         scene_index = self._index_scenes(
             path=path,
             intro_end=intro_end,
             credits_start=credits_start,
             segment_seconds=30.0,
         )
-
+        self.logger.info(f"Indexed {len(scene_index)} scenes")
         ok = len(error_messages) == 0
         return SceneIndexerOutput(
             is_valid=ok,

@@ -1,8 +1,8 @@
 from ..filter import Filter
-from dataclasses import dataclass, field
 from pathlib import Path
-from enum import Enum
 import hashlib
+import logging
+
 
 from ..model.domain import VideoFormat
 from ..model.contracts import IntegrityCheckInput, IntegrityCheckOutput
@@ -30,7 +30,16 @@ def _sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
 class IntegrityCheck(Filter[IntegrityCheckInput, IntegrityCheckOutput]):
     expected_format: list[VideoFormat] = [VideoFormat.MP4, VideoFormat.WEBM, VideoFormat.MKV]
 
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+        self.logger.setLevel(logging.INFO)
+        formatter = logging.Formatter("%(filename)s - %(asctime)s - %(levelname)s - %(message)s")
+        handler = logging.FileHandler("app.log", mode="a")
+        handler.setFormatter(formatter)
+        self.logger.addHandler(handler)
+
     def process(self, data: IntegrityCheckInput) -> IntegrityCheckOutput:
+        self.logger.info(f"Processing file: {data.path}")
         error_messages : list[str] = []
         path = data.path
         if not path.is_file():
@@ -42,8 +51,9 @@ class IntegrityCheck(Filter[IntegrityCheckInput, IntegrityCheckOutput]):
             header = f.read(4096)
             format = _detect_format(header)
             if format not in self.expected_format:
+                self.logger.error(f"File {path} is not a valid video file (expected: {self.expected_format}, got: {format})")
                 error_messages.append(f"File {path} is not a valid video file (expected: {self.expected_format}, got: {format})")
-      
+        
         #Check SHA-256 hash
         #skip for stub implementation
         """
@@ -53,4 +63,6 @@ class IntegrityCheck(Filter[IntegrityCheckInput, IntegrityCheckOutput]):
         """
         
         ok = len(error_messages) == 0
+        if ok == True:
+            self.logger.info(f"Format check passed for file: {path}, format: {format}")
         return IntegrityCheckOutput(is_valid=ok, format=format, error_messages=error_messages)

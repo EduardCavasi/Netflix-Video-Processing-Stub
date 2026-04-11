@@ -1,10 +1,20 @@
-from ..filter import Filter
+import logging
 
+from ..filter import Filter
 from ..model.contracts import SafetyScannerInput, SafetyScannerOutput
 from ..model.domain import SceneClassName, SafetyViolation
 
 class SafetyScanner(Filter[SafetyScannerInput, SafetyScannerOutput]):
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+        self.logger.setLevel(logging.INFO)
+        formatter = logging.Formatter("%(filename)s - %(asctime)s - %(levelname)s - %(message)s")
+        handler = logging.FileHandler("app.log", mode="a")
+        handler.setFormatter(formatter)
+        self.logger.addHandler(handler)
+
     def process(self, data: SafetyScannerInput) -> SafetyScannerOutput:
+        self.logger.info(f"Processing video: {data.path}")
         error_messages: list[str] = []
         safety_violations: list[SafetyViolation] = []
         medium_severity_dict = ["sex", "violence", "alcohol", "smoking", "ai"]
@@ -36,4 +46,6 @@ class SafetyScanner(Filter[SafetyScannerInput, SafetyScannerOutput]):
                     ))
         
         ok = len(error_messages) == 0
+        if ok == True:
+            self.logger.info(f"Safety scanner completed for video: {data.path} with {len(safety_violations)} safety violations")
         return SafetyScannerOutput(is_valid=ok, safety_violations=safety_violations, error_messages=error_messages)

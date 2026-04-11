@@ -1,11 +1,21 @@
 import json
+import logging
 
 from ..filter import Filter
 from ..model.contracts import ManifestBuilderInput, ManifestBuilderOutput
 
 
 class ManifestBuilder(Filter[ManifestBuilderInput, ManifestBuilderOutput]):
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+        self.logger.setLevel(logging.INFO)
+        formatter = logging.Formatter("%(filename)s - %(asctime)s - %(levelname)s - %(message)s")
+        handler = logging.FileHandler("app.log", mode="a")
+        handler.setFormatter(formatter)
+        self.logger.addHandler(handler)
+
     def process(self, data: ManifestBuilderInput) -> ManifestBuilderOutput:
+        self.logger.info(f"Processing asset: {data.asset_id}")
         error_messages: list[str] = []
         data.output_path.mkdir(parents=True, exist_ok=True)
         manifest_path = data.output_path / "manifest.json"
@@ -51,10 +61,13 @@ class ManifestBuilder(Filter[ManifestBuilderInput, ManifestBuilderOutput]):
                 json.dump(manifest, f, indent=2)
         except Exception as e:
             error_messages.append(f"Failed to write manifest: {e}")
+            self.logger.error(f"Failed to write manifest: {e}")
             return ManifestBuilderOutput(is_valid=False, manifest_path=manifest_path, error_messages=error_messages)
 
         if not manifest_path.exists():
             error_messages.append("Manifest file was not created")
+            self.logger.error(f"Manifest file was not created")
             return ManifestBuilderOutput(is_valid=False, manifest_path=manifest_path, error_messages=error_messages)
-
+        else:
+            self.logger.info(f"Manifest created successfully for video: {data.path}")
         return ManifestBuilderOutput(is_valid=True, manifest_path=manifest_path, error_messages=error_messages)

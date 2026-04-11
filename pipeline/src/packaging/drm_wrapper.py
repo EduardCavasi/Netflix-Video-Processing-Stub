@@ -1,5 +1,6 @@
 import shutil
 import uuid
+import logging
 from pathlib import Path
 
 from ..filter import Filter
@@ -7,14 +8,23 @@ from ..model.contracts import DRMWrapperInput, DRMWrapperOutput
 
 
 class DRMWrapper(Filter[DRMWrapperInput, DRMWrapperOutput]):
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+        self.logger.setLevel(logging.INFO)
+        formatter = logging.Formatter("%(filename)s - %(asctime)s - %(levelname)s - %(message)s")
+        handler = logging.FileHandler("app.log", mode="a")
+        handler.setFormatter(formatter)
+        self.logger.addHandler(handler)
 
     def process(self, data: DRMWrapperInput) -> DRMWrapperOutput:
+        self.logger.info(f"Processing asset: {data.asset_id}")
         error_messages: list[str] = []
         drm_dir = data.output_path / "drm"
         drm_dir.mkdir(parents=True, exist_ok=True)
 
         if not data.trascoded_video_paths:
             error_messages.append("No transcoded video paths provided")
+            self.logger.error(f"No transcoded video paths provided")
             return DRMWrapperOutput(
                 is_valid=False,
                 drm_wrapped_video_paths={},
@@ -30,6 +40,7 @@ class DRMWrapper(Filter[DRMWrapperInput, DRMWrapperOutput]):
             src_path = Path(src_path)
             if not src_path.is_file():
                 error_messages.append(f"Video variant '{variant}' not found: {src_path}")
+                self.logger.error(f"Video variant '{variant}' not found: {src_path}")
                 continue
 
             dest = drm_dir / src_path.parent.name / src_path.name
@@ -57,6 +68,8 @@ class DRMWrapper(Filter[DRMWrapperInput, DRMWrapperOutput]):
         }
 
         ok = len(error_messages) == 0 and len(drm_wrapped_video_paths) > 0
+        if ok == True:
+            self.logger.info(f"DRM wrapped successfully for video: {data.path}")
         return DRMWrapperOutput(
             is_valid=ok,
             drm_wrapped_video_paths=drm_wrapped_video_paths,
