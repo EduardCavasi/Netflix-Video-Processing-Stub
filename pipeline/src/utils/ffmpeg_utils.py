@@ -135,17 +135,29 @@ def transcode(path: Path, format: str, quality: str, tier: str, transcoded_file:
     bitrate = formats[format]["bitrate"][quality]
     scale = f"scale={resolution[0]}:{resolution[1]}"
 
-    cmd = [
+    cmd: list[str] = [
         "ffmpeg",
         "-hide_banner",
         "-i", str(path),
         "-vf", scale,
         "-c:v", vcodec,
-        "-preset", preset,
-        "-c:a", audio,
-        "-crf", crf,
-        str(transcoded_file),
     ]
+    if format == "webm":
+        cpu_used_by_tier = {"low": 8, "medium": 6, "high": 4}
+        cpu_used = cpu_used_by_tier.get(tier, cpu_used_by_tier["medium"])
+        cmd += [
+            "-row-mt", "1",
+            "-tile-columns", "2",
+            "-tile-rows", "1",
+            "-cpu-used", str(cpu_used),
+            "-threads", "0",
+            "-crf", crf,
+            "-b:v", "0",
+            "-deadline", "realtime"
+        ]
+    else:
+        cmd += ["-preset", preset, "-crf", crf]
+    cmd += ["-c:a", audio, str(transcoded_file)]
     try:
         process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     except (subprocess.TimeoutExpired, FileNotFoundError):
@@ -217,7 +229,7 @@ def get_complexity(path: Path) -> dict[str, float]:
         tier = "high"
     return {"tier": tier}
     
-def calculate_delta(video_path: Path) -> float:
+def calculate_delta(video_path: Path) -> float | None:
     """
     Returns the first silence_end in seconds (leading silence length),
     or None if not found / command fails.
@@ -248,9 +260,11 @@ def calculate_delta(video_path: Path) -> float:
         return None
     return float(m.group(1))
 
-def reassemble_dub(segments: list[dict], out_path: Path, delta: float) -> Path | None:
+def reassemble_dub(segments: list[dict], out_path: Path, delta: float | None) -> Path | None:
     if not segments:
         return None
+
+    offset = 0.0 if delta is None else float(delta)
 
     out_file = Path(out_path)
     out_file.parent.mkdir(parents=True, exist_ok=True)
@@ -268,7 +282,7 @@ def reassemble_dub(segments: list[dict], out_path: Path, delta: float) -> Path |
     delay_filters: list[str] = []
     mix_inputs: list[str] = []
     for idx, s in enumerate(input_segments):
-        start_ms = max(0, int((float(s.get("start", 0.0)) + delta) * 1000))
+        start_ms = max(0, int((float(s.get("start") or 0.0) + offset) * 1000))
         label = f"a{idx}"
         # For mono/stereo streams, apply delay on first two channels.
         delay_filters.append(f"[{idx}:a]adelay={start_ms}|{start_ms}[{label}]")
@@ -331,7 +345,7 @@ def add_logo(input_path: Path, logo_path: Path, output_path: Path) -> bool:
     ext = output_path.suffix.lower()
     if ext == ".webm":
         vcodec = "libvpx-vp9"
-        extra = ["-b:v", "0"]
+        extra = ["-b:v", "0", "-deadline", "realtime"]
     elif ext == ".mkv":
         vcodec = "hevc_nvenc"
         extra = ["-preset", "fast"]

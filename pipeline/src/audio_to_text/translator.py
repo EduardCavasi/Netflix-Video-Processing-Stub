@@ -11,7 +11,7 @@ class Translator(Filter[TranslatorInput, TranslatorOutput]):
         self.logger = logging.getLogger(__name__)
         self.logger.setLevel(logging.INFO)
         formatter = logging.Formatter("%(filename)s - %(asctime)s - %(levelname)s - %(message)s")
-        handler = logging.FileHandler("app.log", mode="a")
+        handler = logging.FileHandler("app.log", mode="a", encoding="utf-8")
         handler.setFormatter(formatter)
         self.logger.addHandler(handler)
 
@@ -36,7 +36,7 @@ class Translator(Filter[TranslatorInput, TranslatorOutput]):
 
             output_path = data.output_path / "text" / f"translated_{data.target_language}.txt"
             os.makedirs(output_path.parent, exist_ok=True)
-            with open(output_path, "w") as f:
+            with open(output_path, "w", encoding="utf-8") as f:
                 f.write(translated_text)
             if not output_path.exists():
                 output_path = None

@@ -15,7 +15,7 @@ class ThumbnailGenerator(Filter[ThumbnailGeneratorInput, ThumbnailGeneratorOutpu
         self.logger = logging.getLogger(__name__)
         self.logger.setLevel(logging.INFO)
         formatter = logging.Formatter("%(filename)s - %(asctime)s - %(levelname)s - %(message)s")
-        handler = logging.FileHandler("app.log", mode="a")
+        handler = logging.FileHandler("app.log", mode="a", encoding="utf-8")
         handler.setFormatter(formatter)
         self.logger.addHandler(handler)
 

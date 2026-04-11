@@ -129,15 +129,15 @@ class SafetyScannerOutput:
 
 @dataclass
 class RegionalBrandingInput:
-    path: Path
+    transcoded_video_paths: dict[str, Path]
     output_path: Path
     region: str
 
 @dataclass
 class RegionalBrandingOutput:
     is_valid: bool
-    branded_path: Path | None
-    error_messages: list[str]
+    branded_video_paths: dict[str, Path] = field(default_factory=dict)
+    error_messages: list[str] = field(default_factory=list)
 
 @dataclass
 class DRMWrapperInput:
