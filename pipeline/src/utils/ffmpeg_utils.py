@@ -328,14 +328,24 @@ def wav_to_aac(input_path: Path, output_path: Path) -> bool:
     return True
 
 def add_logo(input_path: Path, logo_path: Path, output_path: Path) -> bool:
+    ext = output_path.suffix.lower()
+    if ext == ".webm":
+        vcodec = "libvpx-vp9"
+        extra = ["-b:v", "0"]
+    elif ext == ".mkv":
+        vcodec = "hevc_nvenc"
+        extra = ["-preset", "fast"]
+    else:
+        vcodec = "h264_nvenc"
+        extra = ["-preset", "fast"]
     cmd = [
         "ffmpeg",
         "-hide_banner",
         "-i", str(input_path),
         "-i", str(logo_path),
         "-y",
-        "-vcodec", "h264_nvenc",
-        "-preset", "fast",
+        "-vcodec", vcodec,
+        *extra,
         "-filter_complex", "[1:v]scale=240:-1[logo];[0:v][logo]overlay=W-w-40:40:enable='between(t,0,10)'",
         "-c:a", "copy",
         str(output_path),
